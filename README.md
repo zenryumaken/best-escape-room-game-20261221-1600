@@ -19,13 +19,19 @@ is not really in the game.
   items, 3 hints, a 10-minute rising-tide timer, score, win/lose states, reset.
 - **3 endings:** ESCAPED, the TREASURE ENDING (leave wearing the pearl crown),
   and THE TIDE TAKES YOU.
-- Living water in every view: reflections, ripples, bobbing props, spray,
-  dust in the light shaft, steam, particle bursts and floating clue text.
+- Living rooms in every view: perspective plank floors and side walls, stone
+  texture, prop shadows, dominant-prop reflections shimmering in the rising
+  water, bobbing props, spray, dust in the light shafts, valve steam,
+  particle bursts and floating clue text on dark pills.
 - Pure deterministic simulation (`game/src/sim.js`) with a full autotest:
   `node tools/sim-test.mjs` counts the depth, solves to both winning endings,
   proves all 44 clues reachable, and checks the wrong paths (34 checks).
-- Judge screenshots are four distinct staged scenes (`?shot=cover|rings|
-  keypad|escape`), regenerated deterministically by `node tools/shots.mjs`.
+- Judge screenshots are the actual gameplay views staged at each lock's
+  payoff moment (`?shot=cover|rings|keypad|escape` = tide door with Lock 1
+  open, chart room keypad showing 4-1-7-2 with Lock 2 open, engine wall with
+  the valves bled and Lock 3 open, treasure vault at the treasure ending) —
+  HUD, view nav, inventory, clue count and tide timer visible in every shot,
+  regenerated deterministically by `node tools/shots.mjs`.
 
 ## Run it
 
