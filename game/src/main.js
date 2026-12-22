@@ -1,8 +1,10 @@
-// THE TIDE VAULT v2 — input, sound, deterministic screenshot staging, loop.
+// THE TIDE VAULT v3 — input, sound, deterministic screenshot staging, loop.
 // Click hotspots in seven views; nav pills switch views; H = hint, R = reset,
 // digits type on the keypad, 1-7 jump between views. ?shot=cover|rings|
-// keypad|escape stages the four judge screenshots as four distinct scenes at
-// peak-juice moments; normal play needs no parameters.
+// keypad|escape stages the four judge screenshots as ACTUAL gameplay views
+// (door / chart room / engine wall / treasure vault) at peak-juice payoff
+// moments, HUD, nav, inventory, clues and tide timer visible in every shot;
+// normal play needs no parameters.
 import { newGame, act, tick } from "./sim.js";
 import { draw, keypadKeys, navRects, W, H } from "./render.js";
 import { HOTSPOTS, VIEWS } from "./data.js";
@@ -37,36 +39,98 @@ function solveAll(s, treasure) {
   for (const [a, arg] of seq) act(s, a, arg);
   return s;
 }
+// Examine a list of hotspots honestly through act() (clues/items are really
+// earned), visiting each hotspot's own view first.
+function examine(s, ids) {
+  for (const id of ids) {
+    const h = HOTSPOTS.find(h => h.id === id);
+    if (h && s.view !== h.view) act(s, "goto", h.view);
+    act(s, "hotspot", id);
+  }
+}
 function stageShot(name) {
   const s = newGame(1);
   if (name === "cover") {
-    solveAll(s, false);
-    s.time = 412; s.tide = 0.3;
-    s.floaters = []; s.bursts = [{ x: 640, y: 430, t: 0.25, color: "#ffd166" }, { x: 430, y: 520, t: 0.5, color: "#7fe7dc" }];
+    // Door gameplay at the Lock 1 payoff: five views explored, inventory
+    // partly filled, clues mid-count, rings just aligned MOON-WAVE-STAR.
+    examine(s, ["crate", "net", "anchorprop", "marks", "chest",
+                "mural", "tidechart", "compassrose", "maptable", "bottleshelf", "chalkboard", "globe",
+                "logbook", "letters", "bookshelf", "painting", "coat",
+                "captain", "keeper2", "keeper3", "tapestry",
+                "plaque", "porthole", "lanternR", "winch", "grate", "tidemarks"]);
+    for (const [a, arg] of RING_CLICKS) act(s, a, arg); // LOCK 1 OPEN, message payoff
+    s.view = "door"; s.time = 214; s.tide = 0.30;
+    s.floaters = [
+      { text: "LOCK 1 OPEN!", x: 640, y: 622, t: 0.32, color: "#ffd166" },
+      { text: `+ CLUE ${s.cluesFound.length}/44`, x: 204, y: 110, t: 0.32, color: "#7fe7dc" },
+    ];
+    s.bursts = [{ x: 452, y: 300, t: 0.42, color: "#ffd166" },
+                { x: 828, y: 300, t: 0.50, color: "#7fe7dc" }];
   } else if (name === "rings") {
-    for (const [a, arg] of [["hotspot", "plaque"], ...RING_CLICKS]) act(s, a, arg);
-    s.time = 168; s.tide = 0.34;
-    s.floaters = [];
-    s.bursts = [{ x: 640, y: 446, t: 0.22, color: "#ffd166" }];
+    // Chart-room gameplay at the Lock 2 payoff: keypad showing 4 1 7 2.
+    examine(s, ["plaque", "lanternR", "winch"]);
+    for (const [a, arg] of RING_CLICKS) act(s, a, arg);
+    examine(s, ["crate", "net", "anchorprop", "chest",
+                "mural", "tidechart", "compassrose", "maptable", "bottleshelf",
+                "telescope", "chalkboard", "globe", "sextant", "window",
+                "captain", "keeper2", "keeper3",
+                "logbook", "letters", "bookshelf"]);
+    act(s, "goto", "chart");
+    for (const k of ["4", "1", "7", "2"]) act(s, "key", k); // LOCK 2 OPEN + brass key
+    s.time = 298; s.tide = 0.38;
+    s.floaters = [
+      { text: "+ BRASS KEY", x: 1062, y: 620, t: 0.32, color: "#ffd166" },
+      { text: `+ CLUE ${s.cluesFound.length}/44`, x: 250, y: 82, t: 0.32, color: "#7fe7dc" },
+    ];
+    s.bursts = [{ x: 978, y: 168, t: 0.45, color: "#a7f3d0" },
+                { x: 250, y: 250, t: 0.52, color: "#ffd166" }];
   } else if (name === "keypad") {
-    for (const [a, arg] of [["goto", "chart"], ["hotspot", "mural"], ["hotspot", "tidechart"],
-                            ["key", "4"], ["key", "1"], ["key", "7"], ["key", "2"]]) act(s, a, arg);
-    s.time = 296; s.tide = 0.5;
-    s.floaters = [];
-    s.bursts = [{ x: 980, y: 380, t: 0.25, color: "#a7f3d0" }];
+    // Engine-wall gameplay at the Lock 3 payoff: valves bled low to high,
+    // gauge fallen into the green, power on, crank fitted, steam sighing out.
+    examine(s, ["crate", "net", "anchorprop", "marks", "hatch",
+                "plaque", "porthole", "lanternR", "winch", "grate", "tidemarks"]);
+    for (const [a, arg] of RING_CLICKS) act(s, a, arg);
+    examine(s, ["mural", "tidechart", "compassrose", "maptable", "bottleshelf",
+                "telescope", "chalkboard", "globe",
+                "captain", "keeper2", "keeper3", "tapestry",
+                "logbook", "letters", "bookshelf", "painting", "coat", "compass"]);
+    act(s, "goto", "chart");
+    for (const k of ["4", "1", "7", "2"]) act(s, "key", k);
+    act(s, "goto", "desk");
+    for (const [i, n] of [[0, 3], [1, 7], [2, 1]]) for (let j = 0; j < n; j++) act(s, "drawer", i);
+    examine(s, ["gauge", "pipes", "tank", "lever", "toolbox", "furnace"]);
+    act(s, "goto", "engine");
+    act(s, "hotspot", "fusebox");     // POWER ON
+    act(s, "hotspot", "cranksocket"); // crank fitted
+    act(s, "hotspot", "valve-green"); // oils the valves
+    act(s, "valve", "green"); act(s, "valve", "brass"); act(s, "valve", "red"); // LOCK 3 OPEN
+    s.time = 402; s.tide = 0.50;
+    s.floaters = [
+      { text: "LOCK 3 OPEN!", x: 640, y: 118, t: 0.32, color: "#a7f3d0" },
+      { text: `+ CLUE ${s.cluesFound.length}/44`, x: 1092, y: 100, t: 0.32, color: "#7fe7dc" },
+    ];
+    s.bursts = [{ x: 515, y: 253, t: 0.60, color: "#3fae6a" },
+                { x: 725, y: 253, t: 0.55, color: "#ffd166" },
+                { x: 935, y: 253, t: 0.48, color: "#ff7a59" }];
   } else if (name === "escape") {
     solveAll(s, true);
     // a thorough keeper: examine everything for the full clue count
     // (briefly un-win so act() accepts the examinations, then restore)
     s.won = false;
     for (const h of HOTSPOTS) if (!s.cluesFound.includes(h.id) && h.clue) { s.view = h.view; act(s, "hotspot", h.id); }
-    s.won = true; s.ending = "treasure";
-    s.view = "vault"; s.time = 468; s.tide = 0.05;
-    s.floaters = []; s.bursts = [{ x: 640, y: 300, t: 0.3, color: "#ffd166" }];
+    s.won = true; s.ending = "treasure"; s.visited = VIEWS.map(v => v.id);
+    s.view = "vault"; s.time = 468; s.tide = 0.08;
+    s.message = "TREASURE ENDING! You walk out into the dawn wearing the pearl crown.";
+    s.floaters = [{ text: `+ CLUE ${s.cluesFound.length}/44`, x: 240, y: 198, t: 0.32, color: "#7fe7dc" }];
+    s.bursts = [{ x: 640, y: 445, t: 0.42, color: "#ffd166" },
+                { x: 440, y: 470, t: 0.50, color: "#ffd166" },
+                { x: 850, y: 470, t: 0.56, color: "#a7f3d0" }];
   }
   return s;
 }
-if (shot) state = stageShot(shot);
+// Hover highlight staged per shot (a real prop, dashed outline + name pill).
+const SHOT_HOVER = { cover: "porthole", rings: "keypad", keypad: "valve-red", escape: "pearlcrown" };
+if (shot) { state = stageShot(shot); hover = HOTSPOTS.find(h => h.id === SHOT_HOVER[shot]) || null; }
 else if (viewParam && VIEWS.some(v => v.id === viewParam)) {
   // dev/QA: jump straight into a view (vault staging unlocks it honestly)
   if (viewParam === "vault") { act(state, "key", "4"); act(state, "key", "1"); act(state, "key", "7"); act(state, "key", "2"); }

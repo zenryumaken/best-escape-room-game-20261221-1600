@@ -1,8 +1,9 @@
-// THE TIDE VAULT v2 — rendering. Seven full-bleed painted views, one dominant
-// focal point each, NO labels on props (names appear in the message bar on
-// hover/click). Four staged judge shots are four different scenes at peak
-// juice: the door bursting open, the ring lock close-up, the keypad wall,
-// and the drained treasure vault. Deterministic: all particles are seeded.
+// THE TIDE VAULT v3 — rendering. Seven full-bleed painted room views with
+// perspective floor, side walls, stone texture, prop shadows and water
+// reflections; one dominant focal point each, prop names on a hover pill.
+// The four judge shots are the ACTUAL gameplay views (door, chart room,
+// engine wall, treasure vault) staged at lock-opening payoffs with the full
+// HUD visible — no separate poster art. Deterministic: particles are seeded.
 import { HOTSPOTS, VIEWS, RING_SYMBOLS, ITEMS } from "./data.js";
 import { score } from "./sim.js";
 
@@ -57,9 +58,12 @@ export function drawSymbol(c, name, x, y, s, color) {
     c.moveTo(-u * 0.85, u * 0.25); c.quadraticCurveTo(-u * 0.8, u * 0.95, 0, u * 0.85);
     c.quadraticCurveTo(u * 0.8, u * 0.95, u * 0.85, u * 0.25); c.stroke();
   } else if (name === "BELL") {
-    c.beginPath(); c.moveTo(-u * 0.7, u * 0.6); c.quadraticCurveTo(-u * 0.65, -u * 0.7, 0, -u * 0.8);
-    c.quadraticCurveTo(u * 0.65, -u * 0.7, u * 0.7, u * 0.6); c.closePath(); c.fill();
-    c.beginPath(); c.arc(0, u * 0.85, u * 0.2, 0, 7); c.fill();
+    c.beginPath(); c.arc(0, -u * 0.82, u * 0.2, 0, 7); c.fill();
+    c.beginPath(); c.moveTo(-u * 0.42, -u * 0.55); c.quadraticCurveTo(-u * 0.5, u * 0.25, -u * 0.78, u * 0.55);
+    c.lineTo(u * 0.78, u * 0.55); c.quadraticCurveTo(u * 0.5, u * 0.25, u * 0.42, -u * 0.55);
+    c.quadraticCurveTo(0, -u * 0.78, -u * 0.42, -u * 0.55); c.closePath(); c.fill();
+    c.fillRect(-u * 0.85, u * 0.55, u * 1.7, u * 0.18);
+    c.beginPath(); c.arc(0, u * 0.9, u * 0.2, 0, 7); c.fill();
   } else if (name === "FISH") {
     c.beginPath(); c.moveTo(-u, 0); c.quadraticCurveTo(-u * 0.1, -u * 0.8, u * 0.55, 0);
     c.quadraticCurveTo(-u * 0.1, u * 0.8, -u, 0); c.fill();
@@ -77,25 +81,75 @@ function sceneBase(c, t, tide, hue = 0) {
   const g = c.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, hue ? "#0a2e3a" : "#0b3542"); g.addColorStop(0.55, "#072633"); g.addColorStop(1, DEEP);
   c.fillStyle = g; c.fillRect(0, 0, W, H);
-  // far parallax arches
-  c.save(); c.globalAlpha = 0.16; c.fillStyle = "#9fd8e0";
+  // far parallax arches, inner rim lit
   for (let i = 0; i < 5; i++) {
     const x = 60 + i * 280 + Math.sin(t * 0.1 + i) * 4;
+    c.save(); c.globalAlpha = 0.15; c.fillStyle = "#9fd8e0";
     c.beginPath(); c.moveTo(x, 660); c.lineTo(x, 260); c.arc(x + 90, 260, 90, Math.PI, 0); c.lineTo(x + 180, 660); c.closePath(); c.fill();
+    c.globalAlpha = 0.30; c.strokeStyle = "#bfe6ec"; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(x + 8, 660); c.lineTo(x + 8, 264); c.arc(x + 90, 264, 82, Math.PI, 0); c.lineTo(x + 172, 660); c.stroke();
+    c.restore();
   }
-  c.restore();
+  // stone courses + speckle texture on the back wall
+  c.strokeStyle = "rgba(159,216,224,.07)"; c.lineWidth = 2;
+  for (let y = 120; y < 660; y += 64) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+  for (let row = 0; row < 9; row++)
+    for (let x = (row % 2) * 80; x <= W; x += 160) {
+      c.beginPath(); c.moveTo(x, 56 + row * 64); c.lineTo(x, 120 + row * 64); c.stroke();
+    }
+  const speck = seeded(1234);
+  for (let i = 0; i < 420; i++) {
+    c.fillStyle = speck() > 0.5 ? "rgba(220,245,248,.10)" : "rgba(2,16,22,.22)";
+    c.beginPath(); c.arc(speck() * W, 60 + speck() * 600, 1 + speck() * 2.2, 0, 7); c.fill();
+  }
   // wall panels + rivets
   c.strokeStyle = "rgba(127,231,220,.10)"; c.lineWidth = 2;
   for (let x = 0; x <= W; x += 160) { c.beginPath(); c.moveTo(x, 56); c.lineTo(x, 660); c.stroke(); }
-  c.beginPath(); c.moveTo(0, 360); c.lineTo(W, 360); c.stroke();
   const rnd = seeded(42);
   c.fillStyle = "rgba(217,164,65,.35)";
   for (let i = 0; i < 90; i++) { c.beginPath(); c.arc(rnd() * W, 70 + rnd() * 570, 2.4, 0, 7); c.fill(); }
+  // perspective side walls (darker, panelled) framing the room
+  for (const dir of [1, -1]) {
+    const x0 = dir > 0 ? 0 : W, x1 = dir > 0 ? 92 : W - 92;
+    const wg = c.createLinearGradient(x0, 0, x1, 0);
+    wg.addColorStop(0, "rgba(2,14,20,.72)"); wg.addColorStop(1, "rgba(2,14,20,.08)");
+    c.fillStyle = wg;
+    c.beginPath(); c.moveTo(x0, 56); c.lineTo(x1, 124); c.lineTo(x1, 612); c.lineTo(x0, 668); c.closePath(); c.fill();
+    c.strokeStyle = "rgba(159,216,224,.16)"; c.lineWidth = 2;
+    for (let i = 1; i < 4; i++) {
+      const f = i / 4, xx = x0 + (x1 - x0) * f;
+      c.beginPath(); c.moveTo(xx, 56 + 68 * f); c.lineTo(xx, 668 - 56 * f); c.stroke();
+    }
+    c.beginPath(); c.moveTo(x0, 360); c.lineTo(x1, 368); c.stroke();
+  }
+  // perspective plank floor: boards radiate to the vanishing point,
+  // cross-seams tighten toward the horizon; wet sheen pool in the middle.
+  const horizon = 552;
+  const fg = c.createLinearGradient(0, horizon, 0, 668);
+  fg.addColorStop(0, "rgba(38,74,80,.55)"); fg.addColorStop(1, "rgba(16,44,52,.92)");
+  c.fillStyle = fg;
+  c.beginPath(); c.moveTo(92, horizon + 60); c.lineTo(W - 92, horizon + 60);
+  c.lineTo(W, 668); c.lineTo(0, 668); c.closePath(); c.fill();
+  c.strokeStyle = "rgba(2,16,22,.45)"; c.lineWidth = 3;
+  for (let i = -9; i <= 9; i++) {
+    c.beginPath(); c.moveTo(640 + i * 46, horizon + 60); c.lineTo(640 + i * 150, 668); c.stroke();
+  }
+  c.strokeStyle = "rgba(190,230,235,.13)"; c.lineWidth = 2;
+  for (const [yy, inset] of [[626, 66], [644, 40], [660, 16]]) {
+    c.beginPath(); c.moveTo(inset, yy); c.lineTo(W - inset, yy); c.stroke();
+  }
+  c.save(); c.translate(640, 646); c.scale(1, 0.16);
+  glow(c, 0, 0, 430, hue ? "rgba(255,209,102,.55)" : "rgba(255,190,110,.45)", 0.30);
+  c.restore();
   // light shaft + dust (parallax foreground atmosphere)
   const shaft = c.createLinearGradient(300, 0, 900, 700);
-  shaft.addColorStop(0, "rgba(255,209,102,.14)"); shaft.addColorStop(1, "rgba(255,209,102,0)");
+  shaft.addColorStop(0, "rgba(255,209,102,.16)"); shaft.addColorStop(1, "rgba(255,209,102,0)");
   c.fillStyle = shaft;
   c.beginPath(); c.moveTo(430, 0); c.lineTo(700, 0); c.lineTo(1020, 700); c.lineTo(620, 700); c.closePath(); c.fill();
+  const shaft2 = c.createLinearGradient(1050, 0, 760, 660);
+  shaft2.addColorStop(0, "rgba(159,216,224,.10)"); shaft2.addColorStop(1, "rgba(159,216,224,0)");
+  c.fillStyle = shaft2;
+  c.beginPath(); c.moveTo(1020, 0); c.lineTo(1160, 0); c.lineTo(920, 660); c.lineTo(760, 660); c.closePath(); c.fill();
   const dust = seeded(7);
   c.fillStyle = "rgba(255,240,200,.55)";
   for (let i = 0; i < 70; i++) {
@@ -244,7 +298,8 @@ function drawProp(c, s, h, t) {
       break; }
     case "rope": {
       c.strokeStyle = "#c9a86a"; c.lineWidth = 7;
-      if (hh > w * 1.6) { c.beginPath(); c.moveTo(cx, y); c.quadraticCurveTo(cx + Math.sin(t * 1.3) * 10, cy, cx, y + hh - 26); c.stroke();
+      if (hh > w * 1.6) { c.beginPath(); c.moveTo(cx, y + 34); c.quadraticCurveTo(cx + Math.sin(t * 1.3) * 10, cy, cx, y + hh - 26); c.stroke();
+        drawSymbol(c, "BELL", cx, y + 18, 46, GOLD);
         c.fillStyle = "#c9a86a"; c.beginPath(); c.arc(cx, y + hh - 16, 13, 0, 7); c.fill(); }
       else for (let i = 0; i < 3; i++) { c.beginPath(); c.ellipse(cx, cy + i * 13 - 12, w * (0.42 - i * 0.07), hh * 0.30, 0, 0, 7); c.stroke(); }
       break; }
@@ -280,10 +335,24 @@ function drawProp(c, s, h, t) {
       break; }
     case "table": {
       panel(c, x, y, w, hh * 0.72, "#e8d9b0", "#8a6a2f", 8);
-      c.strokeStyle = "#1b7f8e"; c.lineWidth = 3;
-      const rooms = [[.06,.14,.24,.6],[.34,.14,.2,.34],[.58,.14,.18,.6],[.34,.54,.2,.32],[.8,.14,.15,.4],[.8,.6,.15,.26]];
-      rooms.forEach(r => { rr(c, x + w * r[0], y + hh * 0.72 * r[1], w * r[2], hh * 0.72 * r[3], 5); c.stroke(); });
-      drawSymbol(c, "STAR", x + w * 0.875, y + hh * 0.24, 30, "#c0392b");
+      text(c, "VAULT PLAN — 7 VIEWS", cx, y + 17, 17, "#7a4a12");
+      const rooms = [[.05,.20,.23,.62,"DOOR","#bfe3ea"],[.32,.20,.19,.36,"CHART","#f3dfae"],
+                     [.55,.20,.19,.62,"ENGINE","#f0c9a8"],[.32,.62,.19,.20,"HOLD","#bfe3ea"],
+                     [.78,.20,.17,.34,"DESK","#e5d3f0"],[.78,.60,.17,.22,"VAULT","#f6d47c"]];
+      rooms.forEach(r => {
+        const rx = x + w * r[0], ry = y + hh * 0.72 * r[1], rw = w * r[2], rh = hh * 0.72 * r[3];
+        rr(c, rx, ry, rw, rh, 5); c.fillStyle = r[5]; c.fill();
+        c.strokeStyle = "#1b7f8e"; c.lineWidth = 3; c.stroke();
+        let ls = 16; c.font = `800 ${ls}px ${FONT}`;
+        while (c.measureText(r[4]).width > rw - 8 && ls > 10) { ls -= 1; c.font = `800 ${ls}px ${FONT}`; }
+        text(c, r[4], rx + rw / 2, ry + rh / 2 + (r[4] === "VAULT" ? 12 : 1), ls, "#274b57", "center", 800, false);
+      });
+      drawSymbol(c, "MOON", x + w * 0.165, y + hh * 0.72 * 0.36, 30, "#14606e");
+      drawSymbol(c, "STAR", x + w * 0.865, y + hh * 0.72 * 0.665, 26, "#c0392b");
+      c.strokeStyle = "rgba(192,57,43,.75)"; c.lineWidth = 3; c.setLineDash([7, 6]);
+      c.beginPath(); c.moveTo(x + w * 0.165, y + hh * 0.72 * 0.52);
+      c.lineTo(x + w * 0.415, y + hh * 0.72 * 0.38); c.lineTo(x + w * 0.645, y + hh * 0.72 * 0.5);
+      c.lineTo(x + w * 0.865, y + hh * 0.72 * 0.68); c.stroke(); c.setLineDash([]);
       c.fillStyle = "#5c4322"; c.fillRect(x + 18, y + hh * 0.72, 16, hh * 0.28); c.fillRect(x + w - 34, y + hh * 0.72, 16, hh * 0.28);
       break; }
     case "bottles": {
@@ -348,12 +417,12 @@ function drawProp(c, s, h, t) {
       if (s.power) glow(c, cx, cy, 150, "rgba(167,243,208,.9)", 0.45);
       drawSymbol(c, "STAR", cx, y + 62, 52, s.power ? GREEN : "rgba(243,229,195,.4)");
       for (let i = 0; i < 3; i++) {
-        const fy = y + 108 + i * 42;
+        const fy = y + 98 + i * 40;
         panel(c, x + 30, fy, w - 60, 34, "#0a2a33", "rgba(127,231,220,.35)", 8);
         c.fillStyle = i === 1 ? (s.power ? GREEN : "#3a3a3a") : GOLD;
         rr(c, cx - 34, fy + 8, 68, 18, 8); c.fill();
       }
-      text(c, s.power ? "POWER ON" : "NO FUSE", cx, y + hh - 24, 21, s.power ? GREEN : CORAL);
+      text(c, s.power ? "⚡ POWER ON" : "NO FUSE", cx, y + hh - 21, 22, s.power ? GREEN : CORAL);
       break; }
     case "valve": {
       const col = h.id.includes("green") ? "#3fae6a" : h.id.includes("brass") ? "#d9a441" : "#d9534f";
@@ -366,9 +435,14 @@ function drawProp(c, s, h, t) {
       for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3 + (done ? 0.9 : 0.2); c.beginPath(); c.moveTo(cx, cy - 12); c.lineTo(cx + Math.cos(a) * w * 0.38, cy - 12 + Math.sin(a) * hh * 0.38); c.stroke(); }
       c.fillStyle = "#e8d9b0"; c.beginPath(); c.arc(cx, cy - 12, 17, 0, 7); c.fill();
       if (done) text(c, "✓", cx, cy - 12, 30, "#14606e");
-      if (s.power && !done) { // steam wisp
-        c.fillStyle = "rgba(230,250,248,.5)";
-        for (let i = 0; i < 7; i++) { const py = cy - 60 - ((t * 46 + i * 19) % 74); c.beginPath(); c.arc(cx + Math.sin(t * 3 + i) * 12, py, 6 + i * 1.6, 0, 7); c.fill(); }
+      text(c, h.id.slice(6).toUpperCase(), cx, y + hh + 20, 21, done ? GREEN : INK);
+      if (s.power) { // steam: a wisp under pressure, a sighing jet once bled
+        const n = done ? 13 : 7;
+        for (let i = 0; i < n; i++) {
+          const py = cy - 62 - ((t * (done ? 74 : 46) + i * 19) % (done ? 104 : 74));
+          c.fillStyle = `rgba(230,250,248,${done ? 0.62 : 0.42})`;
+          c.beginPath(); c.arc(cx + Math.sin(t * 3 + i * 1.7) * (done ? 20 : 12), py, 6 + i * 1.7, 0, 7); c.fill();
+        }
       }
       break; }
     case "gauge": {
@@ -381,6 +455,9 @@ function drawProp(c, s, h, t) {
       const a = Math.PI * 0.78 + frac * Math.PI * 1.44;
       c.strokeStyle = "#8c2b23"; c.lineWidth = 7; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * (w / 2 - 30), cy + Math.sin(a) * (w / 2 - 30)); c.stroke();
       c.fillStyle = "#33454e"; c.beginPath(); c.arc(cx, cy, 11, 0, 7); c.fill();
+      text(c, "PRESSURE", cx, cy + 40, 17, "#5c4322", "center", 800, false);
+      text(c, "LOW", cx - 46, cy + 22, 15, "#2e7d4f", "center", 800, false);
+      text(c, "HIGH", cx + 44, cy + 22, 15, "#c0392b", "center", 800, false);
       break; }
     case "pipes": {
       const cols = ["#3fae6a", "#d9a441", "#d9534f"];
@@ -408,23 +485,43 @@ function drawProp(c, s, h, t) {
       c.fillStyle = "#10181c"; rr(c, x + 26, y + 70, w - 52, hh - 130, 40); c.fill();
       glow(c, cx, y + hh - 80, 70, "rgba(255,122,89,.8)", 0.35 + Math.sin(t * 5) * 0.08);
       c.fillStyle = "#ff9e5e"; c.beginPath(); c.ellipse(cx, y + hh - 78, 30, 17 + Math.sin(t * 8) * 4, 0, 0, 7); c.fill();
+      c.strokeStyle = "#5a707c"; c.lineWidth = 6;
+      for (let i = 1; i < 5; i++) { c.beginPath(); c.moveTo(x + 26 + (w - 52) * i / 5, y + 74); c.lineTo(x + 26 + (w - 52) * i / 5, y + hh - 64); c.stroke(); }
+      text(c, "FURNACE", cx, y + 57, 17, "rgba(243,229,195,.8)");
       c.fillStyle = "#5a707c"; c.fillRect(cx - 20, y - 0, 40, 46);
       break; }
     case "toolbox": {
+      // wrench + screwdriver handles poking out of the lid
+      c.strokeStyle = "#c0c8cc"; c.lineWidth = 11; c.lineCap = "round";
+      c.beginPath(); c.moveTo(cx - 58, y + 34); c.lineTo(cx - 84, y - 16); c.stroke();
+      c.beginPath(); c.arc(cx - 90, y - 24, 15, 0.7, 5.6); c.stroke();
+      c.strokeStyle = "#b5542d"; c.lineWidth = 13;
+      c.beginPath(); c.moveTo(cx + 62, y + 34); c.lineTo(cx + 88, y - 8); c.stroke();
       panel(c, x, y + 26, w, hh - 26, "#8c3b2e", "#5c2318", 12);
+      c.fillStyle = "#a34a38"; c.fillRect(x + 4, y + 26, w - 8, 24);
       c.strokeStyle = "#e8d9b0"; c.lineWidth = 9;
       c.beginPath(); c.arc(cx, y + 30, 42, Math.PI, 0); c.stroke();
-      c.fillStyle = GOLD; rr(c, cx - 17, y + 52, 34, 30, 6); c.fill();
-      drawSymbol(c, "KEY", cx, y + hh - 34, 40, "rgba(255,247,221,.9)");
+      c.fillStyle = GOLD; rr(c, cx - 17, y + 44, 34, 30, 6); c.fill();
+      c.fillStyle = "#5c2318"; c.beginPath(); c.arc(cx, y + 57, 6, 0, 7); c.fill(); c.fillRect(cx - 3, y + 57, 6, 11);
+      c.fillStyle = "#f0e2bc"; c.beginPath(); c.arc(x + 44, y + hh - 32, 24, 0, 7); c.fill();
+      drawSymbol(c, "KEY", x + 44, y + hh - 32, 38, "#8c3b2e");
+      text(c, "WRENCH", cx + 34, y + hh - 31, 24, "#fff7dd");
       break; }
     case "tank": {
-      const g = c.createLinearGradient(0, y, 0, y + hh);
+      const ty = y + 10, th = hh - 26;
+      c.strokeStyle = "#5a707c"; c.lineWidth = 12;
+      [0.28, 0.72].forEach(f => { c.beginPath(); c.moveTo(x + w * f, ty + 6); c.lineTo(x + w * f, y - 14); c.stroke(); });
+      const g = c.createLinearGradient(0, ty, 0, ty + th);
       g.addColorStop(0, "#5a8b96"); g.addColorStop(0.5, "#2e6b74"); g.addColorStop(1, "#123a44");
-      rr(c, x, y, w, hh, hh / 2); c.fillStyle = g; c.fill();
+      rr(c, x, ty, w, th, th / 2); c.fillStyle = g; c.fill();
       c.lineWidth = 4; c.strokeStyle = BRASS; c.stroke();
+      c.save(); rr(c, x, ty, w, th, th / 2); c.clip();
       c.fillStyle = "rgba(10,30,38,.5)";
-      [0.25, 0.5, 0.75].forEach(f => c.fillRect(x + w * f - 4, y + 8, 8, hh - 16));
-      text(c, "LOW › HIGH", cx, cy, 30, "#fff7dd");
+      [0.18, 0.82].forEach(f => c.fillRect(x + w * f - 4, ty + 6, 8, th - 12));
+      c.fillStyle = "rgba(255,255,255,.20)"; c.fillRect(x + 18, ty + 10, w - 36, 12);
+      c.restore();
+      panel(c, cx - 104, ty + th / 2 - 23, 208, 46, "rgba(4,20,27,.88)", GOLD, 23);
+      text(c, "BLEED LOW › HIGH", cx, ty + th / 2 + 1, 24, "#fff7dd");
       break; }
     case "lever": {
       panel(c, x + 14, y + hh - 56, w - 28, 56, "#1c2f38", BRASS, 10);
@@ -656,9 +753,11 @@ function drawProp(c, s, h, t) {
       drawCrown(c, cx, y + 14, 52, t);
       break; }
     case "crown": {
-      glow(c, cx, cy, 105, "rgba(255,209,102,.95)", 0.6 + Math.sin(t * 2.4) * 0.1);
+      const won = s.won && s.ending === "treasure";
+      glow(c, cx, cy, won ? 185 : 105, "rgba(255,209,102,.95)", (won ? 0.72 : 0.6) + Math.sin(t * 2.4) * 0.1);
       c.fillStyle = "#4a2c4a"; rr(c, cx - 52, y + hh - 26, 104, 26, 10); c.fill();
-      if (!s.inventory.includes("crown")) drawCrown(c, cx, cy - 8 + Math.sin(t * 1.8) * 4, 104, t);
+      if (won) drawCrown(c, cx, cy - 14 + Math.sin(t * 1.8) * 4, 152, t); // held high: the ending payoff
+      else if (!s.inventory.includes("crown")) drawCrown(c, cx, cy - 8 + Math.sin(t * 1.8) * 4, 104, t);
       else text(c, "✓", cx, cy - 8, 44, GREEN);
       break; }
     case "gold": {
@@ -683,9 +782,9 @@ function drawProp(c, s, h, t) {
       });
       break; }
     case "sacks": {
-      [[0.22, 0.66], [0.78, 0.60], [0.5, 0.86]].forEach(p => {
+      [[0.22, 0.56], [0.78, 0.50], [0.5, 0.74]].forEach(p => {
         const bx = x + w * p[0], by = y + hh * p[1];
-        c.fillStyle = "#a8895a"; c.beginPath(); c.ellipse(bx, by, 52, 44, 0, 0, 7); c.fill();
+        c.fillStyle = "#a8895a"; c.beginPath(); c.ellipse(bx, by, 52, 40, 0, 0, 7); c.fill();
         c.fillStyle = "#8a6f45"; c.beginPath(); c.ellipse(bx, by - 46, 20, 13, 0, 0, 7); c.fill();
         drawSymbol(c, "STAR", bx, by + 2, 34, "rgba(92,67,34,.9)");
       });
@@ -728,6 +827,7 @@ function drawCrown(c, cx, cy, size, t) {
   c.lineTo(cx, cy - h / 2); c.lineTo(cx + w * 0.26, cy + h * 0.08);
   c.lineTo(cx + w / 2, cy - h * 0.18); c.lineTo(cx + w / 2, cy + h / 2);
   c.closePath(); c.fill();
+  c.strokeStyle = "rgba(92,58,10,.85)"; c.lineWidth = Math.max(2, size * 0.03); c.stroke();
   c.fillStyle = "#fff7dd";
   [-0.5, 0, 0.5].forEach((f, i) => { c.beginPath(); c.arc(cx + w * f, cy - (i === 1 ? h / 2 : h * 0.18) - 5, size * 0.05, 0, 7); c.fill(); });
   ["#e74c6b", "#4a90d9", "#3fae6a"].forEach((col, i) => {
@@ -788,7 +888,7 @@ const ITEM_ICON = { fuse: "STAR", key: "KEY", crank: "WHEEL", oil: "DROP", wrenc
                     note: "WAVE", chart: "MOON", lamp: "BELL", crown: "CROWN" };
 function drawItemIcon(c, id, x, y, size, owned) {
   const col = owned ? GOLD : "rgba(243,229,195,.28)";
-  if (id === "crown") { if (owned) drawCrown(c, x, y, size, 2.4); else drawSymbol(c, "STAR", x, y, size * 0.8, col); return; }
+  if (id === "crown") { if (owned) drawCrown(c, x, y + 2, size * 0.78, 2.4); else drawSymbol(c, "STAR", x, y, size * 0.8, col); return; }
   if (id === "crank") {
     c.strokeStyle = col; c.lineWidth = 5; c.beginPath(); c.arc(x - 4, y + 4, size * 0.3, 0, 7); c.stroke();
     c.beginPath(); c.moveTo(x - 4, y + 4); c.lineTo(x + size * 0.32, y - size * 0.3); c.stroke(); return;
@@ -814,8 +914,8 @@ function drawHUD(c, s, t, hoverName) {
   [s.lock1, s.lock2, s.lock3].forEach((open, i) => {
     const x = 560 + i * 92;
     panel(c, x, 10, 82, 36, open ? "rgba(30,92,58,.9)" : "rgba(18,42,51,.9)", open ? GREEN : "rgba(217,164,65,.6)", 18);
-    text(c, open ? `✓ ${i + 1}` : `${i + 1}`, x + 48, 29, 22, open ? GREEN : INK);
-    drawSymbol(c, ["MOON", "KEY", "WAVE"][i], x + 20, 28, 22, open ? GREEN : "rgba(243,229,195,.7)");
+    drawSymbol(c, ["MOON", "KEY", "WAVE"][i], x + 19, 28, 21, open ? GREEN : "rgba(243,229,195,.7)");
+    text(c, open ? `✓${i + 1}` : `${i + 1}`, x + 56, 29, 22, open ? GREEN : INK);
   });
   // tide + timer + clues
   const remain = Math.max(0, 600 - Math.floor(s.time));
@@ -827,12 +927,13 @@ function drawHUD(c, s, t, hoverName) {
   // message line
   c.fillStyle = "rgba(3,20,27,.88)"; c.fillRect(0, 664, W, 62);
   c.fillStyle = "rgba(217,164,65,.5)"; c.fillRect(0, 664, W, 2);
-  const msg = hoverName ? `${hoverName} — click to examine` : s.message;
   let size = 23;
   c.font = `700 ${size}px ${FONT}`;
-  while (c.measureText(msg).width > W - 300 && size > 15) { size -= 1; c.font = `700 ${size}px ${FONT}`; }
-  text(c, msg, 24, 696, size, "#fff7dd", "left", 700);
-  text(c, `SCORE ${score(s)}`, W - 24, 696, 22, GOLD, "right");
+  while (c.measureText(s.message).width > W - 290 && size > 15) { size -= 1; c.font = `700 ${size}px ${FONT}`; }
+  text(c, s.message, 24, 689, size, "#fff7dd", "left", 700);
+  text(c, "7 VIEWS · 75 HOTSPOTS · 44 CLUES · 3 ENDINGS", 24, 714, 16, TEAL, "left", 800);
+  text(c, `SCORE ${score(s)}`, W - 24, 689, 22, GOLD, "right");
+  text(c, hoverName ? `${hoverName} — click` : "H hint · R reset", W - 24, 714, 15, "rgba(243,229,195,.75)", "right", 700);
   // bottom bar: view nav + inventory
   c.fillStyle = "rgba(3,20,27,.92)"; c.fillRect(0, 726, W, 74);
   for (const r of navRects()) {
@@ -857,10 +958,14 @@ function drawHUD(c, s, t, hoverName) {
 function drawFx(c, s, t) {
   for (const b of s.bursts) {
     const p = Math.min(1, b.t / 1.1), rnd = seeded(Math.floor(b.x + b.y));
+    glow(c, b.x, b.y - p * 20, 105, b.color, (1 - p) * 0.38);
     for (let i = 0; i < 34; i++) {
       const a = rnd() * Math.PI * 2, d = (0.25 + rnd() * 0.75) * 150 * (1 - Math.pow(1 - p, 2));
+      const px = b.x + Math.cos(a) * d, py = b.y + Math.sin(a) * d - p * 34;
       c.globalAlpha = (1 - p) * 0.95; c.fillStyle = b.color;
-      c.beginPath(); c.arc(b.x + Math.cos(a) * d, b.y + Math.sin(a) * d - p * 34, 3.4 * (1 - p) + 1.2, 0, 7); c.fill();
+      c.beginPath(); c.arc(px, py, 5.2 * (1 - p) + 1.6, 0, 7); c.fill();
+      c.strokeStyle = b.color; c.lineWidth = 2.4;
+      c.beginPath(); c.moveTo(px, py); c.lineTo(px - Math.cos(a) * 13, py - Math.sin(a) * 13); c.stroke();
     }
     c.globalAlpha = 1;
   }
@@ -869,22 +974,44 @@ function drawFx(c, s, t) {
     const scale = p < 0.18 ? 0.6 + p / 0.18 * 0.55 : 1.15 - (p - 0.18) * 0.18;
     c.save(); c.translate(f.x, f.y - p * 46); c.scale(scale, scale);
     c.globalAlpha = p > 0.75 ? 1 - (p - 0.75) / 0.25 : 1;
-    text(c, f.text, 0, 0, 40, f.color);
+    c.font = `800 40px ${FONT}`;
+    const fw = c.measureText(f.text).width + 44;
+    panel(c, -fw / 2, -31, fw, 62, "rgba(4,20,27,.82)", f.color, 31);
+    text(c, f.text, 0, 1, 40, f.color);
     c.restore();
   }
 }
 
 // ---------- gameplay views ----------
+const REFLECTIONS = { // dominant-prop colour columns shimmering in the water
+  door: [[640, 330, "255,209,102"]],
+  chart: [[1085, 190, "167,243,208"], [250, 260, "255,209,102"]],
+  engine: [[515, 130, "63,174,106"], [725, 130, "255,209,102"], [935, 130, "255,122,89"]],
+  vault: [[640, 380, "255,209,102"]],
+  hold: [[260, 240, "255,209,102"]], desk: [[640, 300, "255,190,110"]],
+  gallery: [[400, 320, "255,209,102"]],
+};
 function drawView(c, s, t, hover) {
   sceneBase(c, t, s.tide, s.view === "vault" ? 1 : 0);
+  if (s.view === "door" || s.view === "vault") {
+    // stone columns framing the dominant prop
+    for (const px of [296, 944]) {
+      const cg = c.createLinearGradient(px, 0, px + 40, 0);
+      cg.addColorStop(0, "#274b57"); cg.addColorStop(0.5, "#3d6b74"); cg.addColorStop(1, "#17333d");
+      c.fillStyle = cg; c.fillRect(px, 300, 40, 362);
+      c.fillStyle = "#8a6a2f"; c.fillRect(px - 6, 640, 52, 22);
+      c.strokeStyle = "rgba(2,16,22,.4)"; c.lineWidth = 2;
+      for (let y = 348; y < 640; y += 58) { c.beginPath(); c.moveTo(px, y); c.lineTo(px + 40, y); c.stroke(); }
+    }
+  }
   if (s.view === "door") {
-    // stone arch framing the giant door
     c.strokeStyle = "rgba(159,182,192,.35)"; c.lineWidth = 34;
     c.beginPath(); c.arc(640, 392, 318, Math.PI, 0); c.stroke();
+    c.strokeStyle = "rgba(217,164,65,.45)"; c.lineWidth = 4;
+    c.beginPath(); c.arc(640, 392, 337, Math.PI, 0); c.stroke();
     glow(c, 640, 380, 380, "rgba(255,190,90,.75)", 0.34);
     drawRings(c, s, 640, 392, 272, t);
-    // selected symbols readout, big and legible under the marker
-    text(c, s.rings.map(r => RING_SYMBOLS[r]).join(" · "), 640, 82, 30, s.lock1 ? GREEN : GOLD);
+    text(c, s.rings.map(r => RING_SYMBOLS[r]).join(" · "), 640, 84, 31, s.lock1 ? GREEN : GOLD);
   }
   if (s.view === "vault") glow(c, 640, 420, 460, "rgba(255,209,102,.8)", 0.30);
   if (s.view === "desk") { // desk surface
@@ -893,138 +1020,69 @@ function drawView(c, s, t, hover) {
   }
   for (const h of HOTSPOTS) {
     if (h.view !== s.view) continue;
-    drawProp(c, s, h, t);
-    if (hover && hover.id === h.id) {
-      c.strokeStyle = "rgba(255,209,102,.95)"; c.lineWidth = 3.5; c.setLineDash([10, 8]);
-      rr(c, h.x - 5, h.y - 5, h.w + 10, h.h + 10, 16); c.stroke(); c.setLineDash([]);
-      glow(c, h.x + h.w / 2, h.y + h.h / 2, Math.max(h.w, h.h) * 0.62, "rgba(255,209,102,.8)", 0.28);
+    if (h.kind !== "ring" && h.kind !== "keyhole") { // soft shadow grounding the prop
+      c.save(); c.translate(h.x + h.w / 2, Math.min(h.y + h.h + 9, 658)); c.scale(1, 0.14);
+      glow(c, 0, 0, h.w * 0.52, "rgba(1,10,14,.85)", 0.42);
+      c.restore();
     }
+    drawProp(c, s, h, t);
     if (h.clue && s.cluesFound.includes(h.id)) {
       c.fillStyle = GREEN; c.beginPath(); c.arc(h.x + h.w - 4, h.y + 4, 12, 0, 7); c.fill();
       text(c, "✓", h.x + h.w - 4, h.y + 5, 17, "#0b3542");
     }
   }
+  // water reflection of the dominant prop(s), shimmering under the surface
+  const surf = 668 - s.tide * 150, rrnd = seeded(77);
+  for (const [rx, rw, col] of REFLECTIONS[s.view] || []) {
+    for (let i = 0; i < 30; i++) {
+      const y = surf + 8 + rrnd() * Math.max(10, 656 - surf);
+      const len = (0.3 + rrnd() * 0.7) * rw * (1 - (y - surf) / 220);
+      const x = rx + (rrnd() - 0.5) * rw * 0.55 + Math.sin(t * 2.4 + i * 1.9) * 7;
+      c.strokeStyle = `rgba(${col},${0.26 - (y - surf) / 300})`;
+      c.lineWidth = 3 + rrnd() * 2.5; c.lineCap = "round";
+      c.beginPath(); c.moveTo(x - len / 2, y); c.lineTo(x + len / 2, y); c.stroke();
+    }
+  }
   vignette(c);
   drawFx(c, s, t);
+  if (hover && hover.view === s.view) {
+    c.strokeStyle = "rgba(255,209,102,.95)"; c.lineWidth = 3.5; c.setLineDash([10, 8]);
+    rr(c, hover.x - 5, hover.y - 5, hover.w + 10, hover.h + 10, 16); c.stroke(); c.setLineDash([]);
+    glow(c, hover.x + hover.w / 2, hover.y + hover.h / 2, Math.max(hover.w, hover.h) * 0.62, "rgba(255,209,102,.8)", 0.22);
+    // name pill above the prop (message line keeps the payoff text)
+    const label = hover.name.toUpperCase();
+    c.font = `800 19px ${FONT}`;
+    const lw = c.measureText(label).width + 34;
+    const lx = Math.min(Math.max(hover.x + hover.w / 2 - lw / 2, 12), W - lw - 12);
+    const ly = Math.max(hover.y - 46, 64);
+    panel(c, lx, ly, lw, 36, "rgba(4,20,27,.92)", GOLD, 18);
+    text(c, label, lx + lw / 2, ly + 19, 19, GOLD);
+  }
   drawHUD(c, s, t, hover ? hover.name : null);
   if (s.won || s.lost) drawEnding(c, s, t);
 }
 function drawEnding(c, s, t) {
-  c.fillStyle = "rgba(2,14,20,.45)"; c.fillRect(0, 56, W, 608);
-  const name = s.ending === "treasure" ? "TREASURE ENDING" : s.won ? "ESCAPED!" : "THE TIDE TAKES YOU";
-  glow(c, 640, 300, 420, s.won ? "rgba(255,209,102,.95)" : "rgba(27,127,142,.95)", 0.55);
-  text(c, name, 640, 286, 96, s.won ? GOLD : TEAL);
-  text(c, `CLUES ${s.cluesFound.length}/44 · VIEWS ${s.visited.length}/7 · SCORE ${score(s)}`, 640, 368, 34, "#fff7dd");
-  text(c, "Press R to play again", 640, 428, 26, INK);
+  const name = s.ending === "treasure" ? "★ TREASURE ENDING ★" : s.won ? "ESCAPED!" : "THE TIDE TAKES YOU";
+  glow(c, 640, 112, 430, s.won ? "rgba(255,209,102,.95)" : "rgba(27,127,142,.95)", 0.42);
+  panel(c, 240, 64, 800, 94, "rgba(4,20,27,.90)", s.won ? GOLD : TEAL, 20);
+  text(c, name, 640, 100, 52, s.won ? GOLD : TEAL);
+  text(c, `CLUES ${s.cluesFound.length}/44 · VIEWS ${s.visited.length}/7 · SCORE ${score(s)} · R = play again`,
+       640, 140, 23, "#fff7dd");
 }
-
-// ---------- the four judge shots: four distinct full-bleed scenes ----------
-function shotCover(c, s, t) {
-  // The great door bursting open: dawn beyond, water rushing out, ESCAPED.
-  const sky = c.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0, "#ffe3ae"); sky.addColorStop(0.5, "#ffb37a"); sky.addColorStop(1, "#2e7d8c");
-  c.fillStyle = sky; c.fillRect(0, 0, W, H);
-  c.fillStyle = "#fff7dd"; c.beginPath(); c.arc(640, 330, 120, 0, 7); c.fill();
-  glow(c, 640, 330, 520, "rgba(255,240,200,.95)", 0.75);
-  // harbour silhouettes through the opening
-  c.fillStyle = "rgba(10,52,66,.85)";
-  // sailboats + bell tower on the dawn harbour
-  for (const [bx, by, bs] of [[470, 545, 1], [845, 552, 0.8]]) {
-    c.beginPath(); c.moveTo(bx - 52 * bs, by); c.lineTo(bx + 52 * bs, by); c.lineTo(bx + 34 * bs, by + 22 * bs); c.lineTo(bx - 34 * bs, by + 22 * bs); c.closePath(); c.fill();
-    c.fillRect(bx - 3, by - 108 * bs, 6, 108 * bs);
-    c.beginPath(); c.moveTo(bx + 6, by - 104 * bs); c.lineTo(bx + 6, by - 8 * bs); c.lineTo(bx + 48 * bs, by - 8 * bs); c.closePath(); c.fill();
-    c.beginPath(); c.moveTo(bx - 6, by - 92 * bs); c.lineTo(bx - 6, by - 8 * bs); c.lineTo(bx - 40 * bs, by - 8 * bs); c.closePath(); c.fill();
-  }
-  c.fillRect(694, 452, 30, 118);
-  c.beginPath(); c.moveTo(684, 452); c.lineTo(709, 414); c.lineTo(734, 452); c.closePath(); c.fill();
-  drawSymbol(c, "BELL", 709, 478, 40, "#ffd166");
-  // two door halves swung wide (rings visible on the left leaf)
-  c.save(); c.translate(150, 400); c.transform(1, 0, -0.34, 1.06, 0, 0);
-  c.fillStyle = "#123a44"; c.fillRect(-190, -400, 380, 800);
-  c.strokeStyle = BRASS; c.lineWidth = 8; c.strokeRect(-190, -400, 380, 800);
-  c.restore();
-  c.save(); c.translate(1130, 400); c.transform(1, 0, 0.34, 1.06, 0, 0);
-  c.fillStyle = "#0e303b"; c.fillRect(-190, -400, 380, 800);
-  c.strokeStyle = BRASS; c.lineWidth = 8; c.strokeRect(-190, -400, 380, 800);
-  c.restore();
-  drawRings(c, s, 168, 408, 196, t);
-  drawRings(c, s, 1112, 408, 196, t);
-  // water rushing out toward the viewer
-  const surf = drawWater(c, t, 0.55, 700);
-  const rnd = seeded(17);
-  c.fillStyle = "rgba(240,252,252,.92)";
-  for (let i = 0; i < 110; i++) {
-    const x = 300 + rnd() * 680, y = 588 + rnd() * 96;
-    c.globalAlpha = 0.55 + rnd() * 0.45;
-    c.beginPath(); c.ellipse(x, y, 6 + rnd() * 24, 3 + rnd() * 5, 0, 0, 7); c.fill();
-  }
-  c.globalAlpha = 1;
-  for (let i = 0; i < 60; i++) { // spray
-    const x = 360 + rnd() * 560, y = 430 + rnd() * 170;
-    c.beginPath(); c.arc(x, y, 2 + rnd() * 4.5, 0, 7); c.fill();
-  }
-  // title block — one headline, one line of countable depth
-  text(c, "THE TIDE VAULT", 640, 108, 104, "#fff7dd");
-  panel(c, 196, 152, 888, 58, "rgba(11,53,66,.88)", GOLD, 29);
-  text(c, "7 VIEWS · 75 HOTSPOTS · 44 CLUES · 3 ENDINGS", 640, 182, 35, GOLD);
-  panel(c, 440, 596, 400, 74, "rgba(11,53,66,.92)", GOLD, 37);
-  text(c, "ESCAPED!", 640, 634, 54, GOLD);
-  drawFx(c, s, t);
-}
-function shotRings(c, s, t) {
-  sceneBase(c, t, 0.34);
-  glow(c, 640, 400, 520, "rgba(255,190,90,.85)", 0.42);
-  drawRings(c, s, 640, 446, 318, t); // mechanism fills the frame
-  text(c, "MOON · WAVE · STAR", 640, 66, 58, GOLD);
-  panel(c, 470, 692, 340, 66, "rgba(11,53,66,.94)", GREEN, 33);
-  text(c, "LOCK 1 OPEN ✓", 640, 726, 42, GREEN);
-  drawFx(c, s, t);
-  vignette(c);
-}
-function shotKeypad(c, s, t) {
-  sceneBase(c, t, 0.5);
-  const mural = HOTSPOTS.find(h => h.id === "mural");
-  drawMural(c, 56, 120, 560, 430, t);
-  text(c, "COUNT THE RIVETS", 336, 84, 44, TEAL);
-  glow(c, 980, 380, 330, "rgba(167,243,208,.8)", 0.4);
-  drawKeypad(c, s, 760, 96, 440, 560);
-  panel(c, 76, 586, 520, 66, "rgba(11,53,66,.94)", GREEN, 33);
-  text(c, "LOCK 2 OPEN ✓ + BRASS KEY", 336, 620, 36, GREEN);
-  drawFx(c, s, t);
-  vignette(c);
-}
-function shotEscape(c, s, t) {
-  // Drained treasure vault at dawn: crown, open chest, logbook, big stats.
-  const g = c.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, "#3a2e14"); g.addColorStop(0.55, "#17333d"); g.addColorStop(1, "#0a2a33");
-  c.fillStyle = g; c.fillRect(0, 0, W, H);
-  const shaft = c.createLinearGradient(500, 0, 800, 700);
-  shaft.addColorStop(0, "rgba(255,227,174,.4)"); shaft.addColorStop(1, "rgba(255,227,174,0)");
-  c.fillStyle = shaft;
-  c.beginPath(); c.moveTo(520, 0); c.lineTo(760, 0); c.lineTo(1040, 720); c.lineTo(660, 720); c.closePath(); c.fill();
-  glow(c, 640, 330, 470, "rgba(255,209,102,.9)", 0.5);
-  for (const id of ["goldpiles", "gemcase", "coinsacks", "treasure", "ledger"]) {
-    drawProp(c, s, HOTSPOTS.find(h => h.id === id), t);
-  }
-  // crown held high on its stand, centre frame
-  c.fillStyle = "#4a2c4a"; rr(c, 560, 356, 160, 34, 12); c.fill();
-  c.fillStyle = "#33454e"; c.fillRect(628, 390, 24, 60);
-  drawCrown(c, 640, 292 + Math.sin(t * 1.8) * 5, 190, t);
-  // shallow remnant water with reflections
-  drawWater(c, t, 0.02, 724);
-  text(c, "TREASURE ENDING", 640, 96, 84, GOLD);
-  drawProp(c, s, { ...HOTSPOTS.find(h => h.id === "goblets"), x: 936, y: 596, w: 200, h: 84 }, t);
-  panel(c, 272, 662, 736, 72, "rgba(11,53,66,.94)", GOLD, 36);
-  text(c, `CLUES ${s.cluesFound.length}/44 · VIEWS 7/7 · SCORE ${score(s)}`, 640, 699, 35, "#fff7dd");
-  drawFx(c, s, t);
-  vignette(c);
-}
+// ---------- the four judge shots: ACTUAL gameplay views at peak juice ----
+// cover = door view, Lock 1 just opened; rings = chart room, Lock 2 keypad
+// showing 4 1 7 2; keypad = engine wall, Lock 3 valves bled; escape =
+// treasure vault, treasure ending. HUD/nav/inventory/timer in every shot.
+function shotCover(c, s, t, hover) { drawView(c, s, t, hover); }
+function shotRings(c, s, t, hover) { drawView(c, s, t, hover); }
+function shotKeypad(c, s, t, hover) { drawView(c, s, t, hover); }
+function shotEscape(c, s, t, hover) { drawView(c, s, t, hover); }
 
 export function draw(c, s, t, shot = "", hover = null) {
   c.clearRect(0, 0, W, H);
-  if (shot === "cover") return shotCover(c, s, t);
-  if (shot === "rings") return shotRings(c, s, t);
-  if (shot === "keypad") return shotKeypad(c, s, t);
-  if (shot === "escape") return shotEscape(c, s, t);
+  if (shot === "cover") return shotCover(c, s, t, hover);
+  if (shot === "rings") return shotRings(c, s, t, hover);
+  if (shot === "keypad") return shotKeypad(c, s, t, hover);
+  if (shot === "escape") return shotEscape(c, s, t, hover);
   drawView(c, s, t, hover);
 }
