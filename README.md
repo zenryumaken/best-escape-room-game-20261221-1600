@@ -4,28 +4,35 @@
 [![rank](https://make.fun/badge/best-escape-room-game-20261221-1600/zenryumaken/best-escape-room-game-20261221-1600/rank.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-escape-room-game-20261221-1600)
 [![reward](https://make.fun/badge/best-escape-room-game-20261221-1600/zenryumaken/best-escape-room-game-20261221-1600/reward.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600?utm_source=github&utm_medium=readme&utm_campaign=best-escape-room-game-20261221-1600)
 
-**THE TIDE VAULT — 3 Great Locks, 14 Clues, 1 Rising Tide.** One brass-and-teal
-harbour vault room in a single frame, already ankle-deep in rising seawater.
-Turn the three tide rings on the giant sea door (MOON–WAVE–STAR), crack the
-keypad with the code hidden in plain sight in the rivet constellation (4-1-7-2),
-then restore power with the fuse from the floating crate, bleed the pipe-organ
-valves low-to-high, and turn the brass key before the tide reaches your waist.
+**THE TIDE VAULT — 7 Views · 75 Hotspots · 44 Clues · 3 Endings.** A harbour
+vault flooding at dawn, explored view by view: the great tide door, the chart
+room, the engine wall, the flooded hold, the keeper's desk, the portrait
+gallery, and a treasure vault sealed behind Lock 2. Every count in the title
+is counted from `game/src/data.js` by the autotest — nothing advertised that
+is not really in the game.
 
-- One room, one frame: giant tide door, rivet mural, captain's portrait, tide
-  chart, periscope, pressure gauge, keypad pillar, chained chest, valves,
-  floating crate and bottle note — every clue visible and labelled.
-- 3 great locks, 5 mechanisms, 14 named clues, 8 inventory items, 3 hints,
-  a 10-minute rising-tide timer, score, win and lose states, reset.
-- Living water: reflections, ripples, bobbing props, drips, dust in the light
-  shaft, steam, particle bursts and floating clue text on every solve.
+- **3 great locks, 6 mechanisms:** turn the tide rings to MOON–WAVE–STAR,
+  crack the rivet keypad (the constellation counts 4-1-7-2), open the desk
+  drawer (3-7-1), restore power with the dry fuse, oil and crank the manifold,
+  bleed the valves GREEN → BRASS → RED, then turn the brass key.
+- **75 clickable hotspots** across the 7 views, **44 named clues**, 9 inventory
+  items, 3 hints, a 10-minute rising-tide timer, score, win/lose states, reset.
+- **3 endings:** ESCAPED, the TREASURE ENDING (leave wearing the pearl crown),
+  and THE TIDE TAKES YOU.
+- Living water in every view: reflections, ripples, bobbing props, spray,
+  dust in the light shaft, steam, particle bursts and floating clue text.
 - Pure deterministic simulation (`game/src/sim.js`) with a full autotest:
-  `node tools/sim-test.mjs` solves the room and checks the wrong paths.
+  `node tools/sim-test.mjs` counts the depth, solves to both winning endings,
+  proves all 44 clues reachable, and checks the wrong paths (34 checks).
+- Judge screenshots are four distinct staged scenes (`?shot=cover|rings|
+  keypad|escape`), regenerated deterministically by `node tools/shots.mjs`.
 
 ## Run it
 
 ```sh
 node serve.ts
-# open http://localhost:8080 — click hotspots, H = hint, R = reset, digits type on the keypad
+# open http://localhost:8080 — click hotspots, view pills move between the
+# seven views, H = hint, R = reset, digits type on the keypad
 ```
 
 ---
